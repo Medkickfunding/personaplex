@@ -1,0 +1,6 @@
+SAY: Hi, is this Mr. Briggs? This is a nurse calling from Dr. Patel's office, from the care management program.
+WAIT: 8
+SAY: I understand. There's no surprise bill, this is part of your Medicare benefit, and you can stop anytime. How have you been feeling?
+WAIT: 9
+SAY: Can we go over your medicines? Are you still taking your water pill?
+WAIT: 10

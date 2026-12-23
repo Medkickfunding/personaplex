@@ -1,0 +1,9 @@
+WAIT: 3
+SAY: Hi, are you guys open on Sunday?
+WAIT: 6
+SAY: Okay. How much is a skin fade with a beard trim?
+WAIT: 7
+SAY: Can I book Saturday around two? My name is Omar, my number is 555 201 3344.
+WAIT: 10
+SAY: Great, thanks. Bye.
+WAIT: 4

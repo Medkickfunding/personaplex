@@ -1,0 +1,5 @@
+WAIT: 15
+SAY: I would give amoxicillin, one gram three times a day for five days.
+WAIT: 12
+SAY: I would reassess the patient, check if they're taking the medicine, and get a chest X-ray.
+WAIT: 10

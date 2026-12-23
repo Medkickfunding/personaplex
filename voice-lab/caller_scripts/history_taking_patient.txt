@@ -1,0 +1,6 @@
+SAY: Hi Ms. Park, I'm Dr. Bizanti. What brings you in today?
+WAIT: 7
+SAY: When does the pressure come on, and how long does it last?
+WAIT: 8
+SAY: Do you smoke, and does anyone in your family have heart problems?
+WAIT: 9

@@ -1,0 +1,6 @@
+# Voice recordings and voice embeddings stay private, never in this public repo
+*.wav
+*.m4a
+*.mp3
+*.pt
+voice/

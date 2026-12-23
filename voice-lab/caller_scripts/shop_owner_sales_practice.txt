@@ -1,0 +1,6 @@
+SAY: Hi, I'm a local marketing consultant. Do you have two minutes? I build websites and review cards for shops in Brighton.
+WAIT: 8
+SAY: For a shop your size it's a few hundred dollars a month, and I can show you a free sample site first.
+WAIT: 9
+SAY: That's fair. What happened with the last company you worked with?
+WAIT: 10

@@ -1,0 +1,7 @@
+WAIT: 10
+SAY: I'm looking for a role where I can lead AI in a healthcare setting full time, and this one fits my background.
+WAIT: 10
+SAY: I'm in the Boston area and open to remote work with some travel.
+WAIT: 10
+SAY: I'm looking for around two hundred and forty thousand base.
+WAIT: 12

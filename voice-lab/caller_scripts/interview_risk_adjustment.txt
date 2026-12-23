@@ -1,0 +1,5 @@
+WAIT: 12
+SAY: Thanks for having me. I'm a physician and I've spent seven years building a care management company, where I built AI agents and automated workflows for chronic care patients.
+WAIT: 12
+SAY: One example: I automated patient outreach for remote monitoring, and our engagement went up while staff time per patient went down.
+WAIT: 12
