@@ -1,0 +1,22 @@
+{
+  "slug": "harbor-street-bakery",
+  "name": "Harbor Street Bakery",
+  "owner": "Marcus",
+  "owner_phone": "+16175550123",
+  "timezone": "America/New_York",
+  "address": "forty two Harbor Street, right across from the ferry dock",
+  "services": "We bake sourdough, croissants and pastries every morning, and we make custom birthday and wedding cakes.",
+  "hours": {
+    "monday": null,
+    "tuesday": ["07:00", "15:00"],
+    "wednesday": ["07:00", "15:00"],
+    "thursday": ["07:00", "15:00"],
+    "friday": ["07:00", "15:00"],
+    "saturday": ["07:00", "15:00"],
+    "sunday": ["08:00", "12:00"]
+  },
+  "faqs": [
+    {"keywords": ["birthday cake", "wedding cake", "custom cake", "order a cake", "cake"], "answer": "For a custom cake, please give us two days' notice and tell us the flavor you'd like."},
+    {"keywords": ["deliver", "delivery"], "answer": "Yes, we deliver anywhere in town."}
+  ]
+}

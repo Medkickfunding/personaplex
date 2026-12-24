@@ -1,0 +1,7 @@
+# Only what the hosted server needs. Used by the Dockerfile.
+fastapi==0.168.4
+uvicorn==0.58.0
+python-multipart==0.0.37
+faster-whisper==1.2.1
+imageio-ffmpeg==0.8.2
+tzdata==2026.6

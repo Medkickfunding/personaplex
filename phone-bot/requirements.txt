@@ -1,0 +1,11 @@
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.18
+# Checks that the owner read the consent sentence aloud. Leave out to skip that check.
+faster-whisper>=1.1
+# Open source cloning. Not needed with ElevenLabs.
+chatterbox-tts>=0.1.7
+setuptools<81
+# Tests
+pytest
+httpx
