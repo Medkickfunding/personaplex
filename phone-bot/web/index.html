@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone bot voice setup</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#eef2f2);--soft:light-dark(#e6f1f1,#17292c);--line:light-dark(#cfd6d8,#33464a);--teal:light-dark(#0b5d63,#6cc5cb);--on:light-dark(#fff,#0d1416);--bad:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:32px 16px 64px;display:grid;gap:28px}h1{font-size:34px;line-height:1.1;margin:0}h2{font-size:20px;margin:0}p{margin:0}
+section{display:grid;gap:14px}label{display:grid;gap:5px;font-weight:500}input,textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:10px;width:100%}
+textarea{min-height:240px;font:13px/1.5 ui-monospace,monospace}blockquote{margin:0;background:var(--soft);padding:18px;border-radius:8px;font-size:18px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer}
+button.main{background:var(--teal);color:var(--on)}button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.check{display:flex;gap:10px;align-items:start}.check input{width:22px;height:22px;flex:none}.bad{color:var(--bad)}audio{width:100%}code{overflow-wrap:anywhere}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Put your voice on the phone</h1>
+<section><h2>Read this aloud</h2>
+<blockquote>Hi, this is <b>your name</b>, and I own <b>your business</b>. <b>I agree that my voice can be copied for my shop's phone assistant.</b> Then keep talking for about 40 seconds: how you started, what a normal morning looks like, what customers ask you most.</blockquote>
+<div class="row"><button id="rec" class="main">Start recording</button><span id="time" role="status"></span></div>
+<label>Or upload a recording <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav"></label>
+<audio id="play" controls hidden></audio><p id="recmsg" role="status"></p></section>
+<section><h2>Business details</h2>
+<label>What the bot should know <textarea id="biz" spellcheck="false"></textarea></label>
+<label>Owner's full name <input id="agreed" autocomplete="name"></label>
+<label class="check"><input type="checkbox" id="ok"><span>This is my own voice. I agree to it being copied for this business's phone assistant. I can have it deleted at any time.</span></label>
+<label>Setup password <input id="pw" type="password" autocomplete="current-password"></label>
+<div class="row"><button id="go" class="main" disabled>Create the phone voice</button><span id="msg" role="status"></span></div></section>
+<section id="done" hidden><h2>Ready. Hear it</h2><audio id="out" controls></audio>
+<form id="ask" class="row"><input id="said" aria-label="Ask as a caller" placeholder="Are you open right now?" style="flex:1 1 220px"><button>Ask</button></form>
+<p>In Twilio, set the number's "A call comes in" webhook to <code id="hook"></code></p></section>
+</main>
+<script src="/recorder.js"></script>
+<script>
+const $=i=>document.getElementById(i);let wav=null,live=null,slug="",misses=0;
+const say=(el,t,bad)=>{el.textContent=t;el.className=bad?"bad":""};
+const ready=()=>{$("go").disabled=!(wav&&$("ok").checked&&$("agreed").value.trim())};
+$("ok").onchange=$("agreed").oninput=ready;
+async function take(blob){wav=null;ready();say($("recmsg"),"Checking the recording…");
+  try{const r=await voiceToWav(blob);wav=r.blob;$("play").src=URL.createObjectURL(wav);$("play").hidden=false;say($("recmsg"),r.seconds+" seconds. Play it back to check it.")}
+  catch(e){$("play").hidden=true;say($("recmsg"),e.message,true)}ready()}
+$("file").onchange=e=>e.target.files[0]&&take(e.target.files[0]);
+$("rec").onclick=async()=>{if(live){live.stop();return}
+  try{live=await startVoice(s=>$("time").textContent=s+" s"+(s<30?", keep going":", stop whenever you like"),b=>{live=null;$("rec").textContent="Record again";$("time").textContent="";take(b)});$("rec").textContent="Stop recording"}
+  catch(e){say($("recmsg"),e.message,true)}};
+const api=async(path,body)=>{const r=await fetch(path,{method:"POST",body,headers:{Authorization:"Bearer "+$("pw").value}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Something went wrong on the server. Try again.");return d};
+$("go").onclick=async()=>{const f=new FormData();f.append("business",$("biz").value);f.append("agreed_by",$("agreed").value);f.append("recording",wav,"sample.wav");
+  $("go").disabled=true;say($("msg"),"Copying the voice and recording every line. This can take several minutes…");
+  try{const d=await api("/api/bots",f);slug=d.slug;$("out").src=d.greeting;$("hook").textContent=d.webhook;$("done").hidden=false;say($("msg"),d.review.length?"Listen to these lines before going live: "+d.review.join(", "):"")}
+  catch(e){say($("msg"),e.message,true)}ready()};
+$("ask").onsubmit=async e=>{e.preventDefault();const f=new FormData();f.append("said",$("said").value);f.append("misses",misses);
+  try{const d=await api("/api/bots/"+slug+"/try",f);misses=d.lines[0]==="reprompt"?misses+1:0;const q=[...d.audio];const next=()=>{if(q.length){$("out").src=q.shift();$("out").play()}};$("out").onended=next;next()}catch(x){say($("msg"),x.message,true)}};
+fetch("/example.json").then(r=>r.text()).then(t=>{if(!$("biz").value)$("biz").value=t});
+</script></body></html>
