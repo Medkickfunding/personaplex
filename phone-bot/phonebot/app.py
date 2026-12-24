@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 
 from .brain import reply
 from .store import Store
-from .voice import Engine, VoiceError, pick_engine
+from .voice import Engine, EngineError, VoiceError, pick_engine, rest
 
 MAX_UPLOAD = 25 * 1024 * 1024
 WEB = Path(__file__).parent.parent / "web"
@@ -28,13 +28,25 @@ def twilio_signature(token: str, url: str, params: dict[str, str]) -> str:
     return base64.b64encode(hmac.new(token.encode(), msg.encode(), hashlib.sha1).digest()).decode()
 
 
+def settings() -> tuple[Path, str, str, str]:
+    """Read the environment, and refuse to start with a message that says what to fix."""
+    env = {k: os.getenv(k, "").strip() for k in ("PHONEBOT_ADMIN_TOKEN", "TWILIO_AUTH_TOKEN", "PUBLIC_BASE_URL")}
+    if not env["PUBLIC_BASE_URL"] and os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+        env["PUBLIC_BASE_URL"] = "https://" + os.environ["RAILWAY_PUBLIC_DOMAIN"]
+    missing = [k for k, v in env.items() if not v]
+    if missing:
+        raise RuntimeError("Missing settings: " + ", ".join(missing))
+    disk = os.getenv("RAILWAY_VOLUME_MOUNT_PATH")
+    data = Path(os.getenv("PHONEBOT_DATA") or disk or "data")
+    if os.getenv("RAILWAY_ENVIRONMENT_ID") and not (disk and data.resolve().is_relative_to(disk)):
+        raise RuntimeError(f"Attach a Railway volume mounted at {data}, or voices and messages are lost on every deploy.")
+    return data, env["PHONEBOT_ADMIN_TOKEN"], env["TWILIO_AUTH_TOKEN"], env["PUBLIC_BASE_URL"].rstrip("/")
+
+
 def create_app(store: Store | None = None, engine: Engine | None = None) -> FastAPI:
-    data = Path(os.getenv("PHONEBOT_DATA", "data"))
+    data, admin, twilio, base = settings()
     store = store or Store(data)
     engine = engine or pick_engine(data)
-    admin = os.environ["PHONEBOT_ADMIN_TOKEN"]
-    twilio = os.environ["TWILIO_AUTH_TOKEN"]
-    base = os.environ["PUBLIC_BASE_URL"].rstrip("/")
     cloning = threading.Lock()  # the local model handles one voice at a time
     app = FastAPI(title="Phone bot")
 
@@ -56,6 +68,10 @@ def create_app(store: Store | None = None, engine: Engine | None = None) -> Fast
             return store.load(slug)
         except KeyError:
             raise HTTPException(404, "No phone bot with that name.") from None
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
 
     # ---- setup ----
     @app.get("/")
@@ -83,6 +99,10 @@ def create_app(store: Store | None = None, engine: Engine | None = None) -> Fast
                     made = store.setup(engine, json.loads(business), raw, agreed_by)
             except (VoiceError, ValueError, TypeError, AttributeError) as e:
                 raise HTTPException(422, str(e)) from e
+            except EngineError as e:
+                raise HTTPException(502, str(e)) from e
+            finally:
+                rest()
         slug = made["business"]["slug"]
         return {"slug": slug, "voice": made["voice"], "review": made["review"], "webhook": f"{base}/voice/{slug}/incoming",
                 "greeting": f"/audio/{slug}/{made['pack']['greeting']}"}

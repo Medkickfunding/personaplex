@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from phonebot import store as store_mod, voice
-from phonebot.app import create_app, twilio_signature
+from phonebot.app import create_app, settings, twilio_signature
 from phonebot.brain import reply
 from phonebot.business import Business, lines, spoken_hours, spoken_time
 from phonebot.store import Store
@@ -203,3 +203,39 @@ def test_garbled_line_is_redone_then_flagged(tmp_path, monkeypatch):
     e = FakeEngine()
     pack, review = voice.render_pack(e, "v", {"a": "open until five", "b": "open until six"}, tmp_path, tries=2)
     assert review == ["b"] and len(e.spoken) == 4 and all((tmp_path / f).exists() for f in pack.values())
+
+
+def test_settings_say_what_is_missing(monkeypatch):
+    for k in ("PHONEBOT_ADMIN_TOKEN", "TWILIO_AUTH_TOKEN", "PUBLIC_BASE_URL", "PHONEBOT_DATA"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    with pytest.raises(RuntimeError, match="PHONEBOT_ADMIN_TOKEN, PUBLIC_BASE_URL"): settings()
+    monkeypatch.setenv("PHONEBOT_ADMIN_TOKEN", "pw")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "bot.up.railway.app")
+    assert settings()[3] == "https://bot.up.railway.app"
+
+
+def test_railway_needs_a_disk(monkeypatch):
+    for k, v in {"PHONEBOT_ADMIN_TOKEN": "pw", "TWILIO_AUTH_TOKEN": "tok", "PUBLIC_BASE_URL": "https://b.test",
+                 "RAILWAY_ENVIRONMENT_ID": "e", "PHONEBOT_DATA": "/data"}.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError, match="volume"): settings()
+    monkeypatch.setenv("RAILWAY_VOLUME_MOUNT_PATH", "/other")
+    with pytest.raises(RuntimeError, match="volume"): settings()
+    monkeypatch.setenv("RAILWAY_VOLUME_MOUNT_PATH", "/data")
+    assert settings()[0] == Path("/data")
+
+
+def test_health_and_service_errors_reach_the_page(site, monkeypatch):
+    assert site.get("/health").status_code == 200
+    def refuse(*a): raise voice.EngineError("ElevenLabs returned 401: bad key")
+    monkeypatch.setattr(site.engine, "enroll", refuse)
+    r = enroll(site); assert r.status_code == 502 and "401" in r.json()["detail"]
+
+
+def test_voice_needing_verification_is_removed(tmp_path, monkeypatch):
+    calls, e = [], voice.ElevenLabs("k")
+    monkeypatch.setattr(e, "_call", lambda m, p, *a: calls.append((m, p)) or b'{"voice_id": "abc", "requires_verification": true}')
+    (tmp_path / "s.wav").write_bytes(b"RIFF")
+    with pytest.raises(voice.EngineError, match="verified"): e.enroll(tmp_path / "s.wav", "x")
+    assert calls[-1] == ("DELETE", "/voices/abc")

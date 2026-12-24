@@ -1,0 +1,6 @@
+*
+!requirements-server.txt
+!phonebot
+!web
+!examples
+**/__pycache__

@@ -34,6 +34,8 @@ export ELEVENLABS_API_KEY=...          # leave out to use Chatterbox on this mac
 uvicorn --factory phonebot.app:create_app --port 8000
 ```
 
+To host it on Railway with ElevenLabs, follow [RAILWAY.md](RAILWAY.md). The `Dockerfile` there leaves out PyTorch and Chatterbox.
+
 Open the address, record, and create the voice. Then paste the webhook it shows into the Twilio number's
 "A call comes in" setting (POST).
 
@@ -41,6 +43,7 @@ Open the address, record, and create the voice. Then paste the webhook it shows 
 |---|---|
 | `PHONEBOT_ENGINE` | `elevenlabs` or `chatterbox`. Default: ElevenLabs when its key is set. |
 | `PHONEBOT_DATA` | Where voices, audio and messages are kept. Use a persistent disk. Default `data`. |
+| `PHONEBOT_LISTENER` | Folder or name of the `faster-whisper` model. Default `base.en`. The Docker image has it built in. |
 | `ELEVENLABS_MODEL` | Default `eleven_flash_v2_5`. |
 
 `setuptools<81` in the requirements is needed: Chatterbox's watermark library fails to load without it.

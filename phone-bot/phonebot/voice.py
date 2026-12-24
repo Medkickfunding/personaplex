@@ -1,12 +1,16 @@
 """Owner recording -> checked sample -> cloned voice -> phone-ready audio files."""
 from __future__ import annotations
 
+import contextlib
+import ctypes
+import gc
 import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -22,6 +26,10 @@ CONSENT_LINE = "I agree that my voice can be copied for my shop's phone assistan
 
 class VoiceError(ValueError):
     """A problem the person recording can fix. The message is shown to them."""
+
+
+class EngineError(RuntimeError):
+    """The cloning service refused or could not be reached. The message is shown on the setup page."""
 
 
 def _ffmpeg(*args: str) -> str:
@@ -55,7 +63,16 @@ def _listener():
         from faster_whisper import WhisperModel
     except ImportError:
         return None
-    return WhisperModel("base.en", device="cpu", compute_type="int8")
+    return WhisperModel(os.getenv("PHONEBOT_LISTENER", "base.en"), device="cpu", compute_type="int8")
+
+
+def rest() -> None:
+    """Free the listener's memory. It is only needed during setup, and hosts bill for memory by the minute."""
+    _listener.cache_clear()
+    gc.collect()
+    if sys.platform == "linux":
+        with contextlib.suppress(AttributeError, OSError):  # musl has no malloc_trim
+            ctypes.CDLL(None).malloc_trim(0)
 
 
 def hear(audio: Path) -> str | None:
@@ -121,7 +138,9 @@ class ElevenLabs:
     base = "https://api.elevenlabs.io/v1"
 
     def __init__(self, key: str | None = None, model: str | None = None):
-        self.key = key or os.environ["ELEVENLABS_API_KEY"]
+        self.key = key or os.getenv("ELEVENLABS_API_KEY", "").strip()
+        if not self.key:
+            raise RuntimeError("Missing settings: ELEVENLABS_API_KEY")
         self.model = model or os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5")
 
     def _call(self, method: str, path: str, body: bytes | None = None, ctype: str = "application/json") -> bytes:
@@ -130,14 +149,20 @@ class ElevenLabs:
             with urllib.request.urlopen(req, timeout=120) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            raise RuntimeError(f"ElevenLabs returned {e.code}: {e.read(400).decode(errors='replace')}") from e
+            raise EngineError(f"ElevenLabs returned {e.code}: {e.read(400).decode(errors='replace')}") from e
+        except OSError as e:
+            raise EngineError(f"Could not reach ElevenLabs: {e}") from e
 
     def enroll(self, sample: Path, label: str) -> str:
         edge = uuid.uuid4().hex
         body = (f'--{edge}\r\nContent-Disposition: form-data; name="name"\r\n\r\n{label}\r\n'
                 f'--{edge}\r\nContent-Disposition: form-data; name="files"; filename="sample.wav"\r\n'
                 "Content-Type: audio/wav\r\n\r\n").encode() + sample.read_bytes() + f"\r\n--{edge}--\r\n".encode()
-        return json.loads(self._call("POST", "/voices/add", body, f"multipart/form-data; boundary={edge}"))["voice_id"]
+        made = json.loads(self._call("POST", "/voices/add", body, f"multipart/form-data; boundary={edge}"))
+        if made.get("requires_verification"):
+            self.delete(made["voice_id"])
+            raise EngineError("ElevenLabs wants this voice verified first, because it matches a protected voice in its library.")
+        return made["voice_id"]
 
     def speak(self, voice_id: str, text: str, out: Path) -> None:
         body = json.dumps({"text": text, "model_id": self.model}).encode()
